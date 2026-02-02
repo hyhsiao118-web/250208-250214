@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>京都・大阪冬日旅 - 行程攻略</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React, ReactDOM, Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            margin: 0;
+            padding: 0;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .bg-gradient-header {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+        }
+        
+        .timeline-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #6366f1;
+            border: 3px solid #e0e7ff;
+            z-index: 10;
+        }
+
+        .timeline-dot-custom {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #10b981;
+            border: 3px solid #d1fae5;
+            z-index: 10;
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scale-in { animation: scaleIn 0.2s ease-out; }
+        @keyframes scaleIn {
+            from { opacity: 0; scale: 0.95; }
+            to { opacity: 1; scale: 1; }
+        }
+        
+        /* 文字區域自動調整 */
+        textarea {
+            resize: none;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div class="flex flex-col items-center justify-center min-h-screen text-slate-400">
+            <p>正在載入您的專屬行程表...</p>
+        </div>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // 圖示組件
+        const Icon = ({ name }) => {
+            const icons = {
+                MapPin: "📍", Calendar: "📅", ShoppingBag: "🛍️", Train: "🚄",
+                Info: "📝", Check: "✅", Copy: "📋", Plus: "➕",
+                CloudSnow: "❄️", Navigation: "🧭", Car: "🚗", Camera: "📷",
+                Trash: "🗑️", Edit: "✏️", Save: "💾"
+            };
+            return <span className="mr-1">{icons[name] || "•"}</span>;
+        };
+
+        const App = () => {
+            const [activeDay, setActiveDay] = useState(1);
+            const [copied, setCopied] = useState(false);
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [modalType, setModalType] = useState('itinerary'); // 'itinerary' or 'shopping'
+            const [newItem, setNewItem] = useState({ title: '', time: '', desc: '' });
+
+            // --- 資料狀態管理 ---
+
+            // 1. 自訂行程
+            const [customItems, setCustomItems] = useState(() => {
+                const saved = localStorage.getItem('kyoto_travel_itinerary');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            // 2. 自訂購物清單
+            const [customShopping, setCustomShopping] = useState(() => {
+                const saved = localStorage.getItem('kyoto_travel_shopping');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            // 3. 備戰狀態 (氣溫、交通、備註)
+            const [statusData, setStatusData] = useState(() => {
+                const saved = localStorage.getItem('kyoto_travel_status');
+                return saved ? JSON.parse(saved) : {
+                    temp: "2°C - 9°C",
+                    transport: "ICOCA / JR Pass",
+                    misc: "已滿電準備"
+                };
+            });
+
+            // 4. 每日備註
+            const [dailyNotes, setDailyNotes] = useState(() => {
+                const saved = localStorage.getItem('kyoto_travel_notes');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            // --- 自動存檔 ---
+            useEffect(() => {
+                localStorage.setItem('kyoto_travel_itinerary', JSON.stringify(customItems));
+            }, [customItems]);
+
+            useEffect(() => {
+                localStorage.setItem('kyoto_travel_shopping', JSON.stringify(customShopping));
+            }, [customShopping]);
+
+            useEffect(() => {
+                localStorage.setItem('kyoto_travel_status', JSON.stringify(statusData));
+            }, [statusData]);
+
+            useEffect(() => {
+                localStorage.setItem('kyoto_travel_notes', JSON.stringify(dailyNotes));
+            }, [dailyNotes]);
+
+            const initialData = {
+                1: { date: '2/8 (日)', title: '抵達京都：京都車站大解鎖', img: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '08:05', activity: '桃園機場起飛 (CI156)', note: '5:00 派車出發' }, { time: '11:35', activity: '抵達關西機場 T1', note: '從 C 出口搭利木津巴士' }, { time: '14:00', activity: '京都車站用餐', note: '推薦拉麵小路' }, { time: '15:00', activity: '素居旅舍 Check-in', note: '步行10分鐘可達清水寺' }], shopping: [{ name: 'Porta 地下街', desc: '流行服飾與藥妝' }, { name: 'Bic Camera', desc: '日本電器大廠' }], defaultTips: '京都車站很大，抵達後可以先在站內百貨吃午餐。' },
+                2: { date: '2/9 (一)', title: '古意漫步：伏見與宇治', img: 'https://images.unsplash.com/photo-1545569341-9eb8b30979d9?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '09:00', activity: '伏見桃山老街', note: '酒藏巡禮' }, { time: '11:00', activity: '伏見十石舟', note: '搭船散策' }, { time: '14:00', activity: '宇治平等院', note: '體驗正宗抹茶' }], shopping: [{ name: '中村藤吉本店', desc: '必買抹茶甜點' }], defaultTips: '伏見到宇治轉車非常方便，建議買個抹茶冰淇淋吃。' },
+                3: { date: '2/10 (二)', title: '京都市區：e-Bike 單車冒險', img: 'https://images.unsplash.com/photo-1478436127897-769e1b3f0f36?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '09:30', activity: '取車：清水寺附近', note: '準備好開始單車行' }, { time: '11:00', activity: '八坂神社 & 祇園', note: '穿梭古意街弄' }, { time: '14:00', activity: '鴨川平坦河岸', note: '騎車最舒服的地段' }, { time: '17:30', activity: '河原町還車', note: '晚餐享受京料理' }], shopping: [{ name: 'SOU・SOU', desc: '京都質感織物品牌' }, { name: '新京極商店街', desc: '藥妝與百貨集中區' }], defaultTips: '記得下載 Hello Cycling APP 並預先綁定信用卡。' },
+                4: { date: '2/11 (三)', title: '深山祕境：美山合掌村自駕', img: 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '08:30', activity: '租車出發', note: '確認配備雪胎' }, { time: '11:30', activity: '美山茅葺之里', note: '造訪絕美雪地合掌屋' }, { time: '15:00', activity: '美山民宿入住', note: '遠離塵囂的寧靜' }], shopping: [{ name: '美山牛乳店', desc: '超濃郁乳製品、布丁' }, { name: '美山特產店', desc: '在地工藝品、手工果醬' }], defaultTips: '山區冷度加倍，一定要準備發熱衣與防滑鞋。' },
+                5: { date: '2/12 (四)', title: '嵐山絕景 & 移動至大阪', img: 'https://images.unsplash.com/photo-1524413840807-0c3cb6fa808d?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '10:00', activity: '嵐山渡月橋', note: '竹林小徑與拍照' }, { time: '16:00', activity: '歸還租車', note: '京都車站周邊還車' }, { time: '18:00', activity: '前往大阪飯店', note: '準備進入美食之都' }], shopping: [{ name: '梅田 LUCUA', desc: '日系流行服飾總部' }], defaultTips: '嵐山的店關得早，下午三點前可以多逛逛。' },
+                6: { date: '2/13 (五)', title: '國寶姬路城：白鷺傳奇', img: 'https://images.unsplash.com/photo-1590235222399-59755f4171c0?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '08:30', activity: '新大阪出發', note: '搭乘新幹線前往姬路' }, { time: '10:00', activity: '登上姬路城', note: '俯瞰整個城市美景' }, { time: '18:00', activity: '心齋橋筋', note: '感受大阪熱鬧夜生活' }], shopping: [{ name: '心齋橋筋商店街', desc: '大阪藥妝一級戰區' }, { name: '大丸百貨', desc: '高質感品牌與美食' }], defaultTips: '建議買姬路城＋好古園的聯票比較劃算喔！' },
+                7: { date: '2/14 (六)', title: '最後採買 & 溫暖的家', img: 'https://images.unsplash.com/photo-1533467647141-8318182740bc?auto=format&fit=crop&q=80&w=800', schedule: [{ time: '11:00', activity: '抵達 Rinku Town', note: '最後採買戰場' }, { time: '14:00', activity: 'Rinku Outlet', note: '國際品牌最後折扣' }, { time: '17:00', activity: '關西機場報到', note: '準備返航' }], shopping: [{ name: 'Rinku Outlet', desc: '美式風格大型商圈' }, { name: '機場免稅店', desc: '甜點伴手禮最後衝刺' }], defaultTips: '行李可以先寄放在 Outlet 專屬置物櫃。' }
+            };
+
+            // --- 時間排序邏輯 ---
+            const getMinutes = (timeStr) => {
+                if (!timeStr || typeof timeStr !== 'string') return 9999;
+                const match = timeStr.match(/(\d{1,2})[:：](\d{1,2})/);
+                if (match) {
+                    return parseInt(match[1]) * 60 + parseInt(match[2]);
+                }
+                return 9999;
+            };
+
+            const sortedItinerary = useMemo(() => {
+                const defaults = initialData[activeDay].schedule.map(item => ({
+                    ...item,
+                    isDefault: true,
+                    title: item.activity
+                }));
+                const customs = (customItems[activeDay] || []).map(item => ({
+                    ...item,
+                    isDefault: false
+                }));
+                
+                return [...defaults, ...customs].sort((a, b) => getMinutes(a.time) - getMinutes(b.time));
+            }, [activeDay, customItems]);
+
+            const copyToClipboard = () => {
+                let text = `🌟 京都・大阪冬日旅行程 (${initialData[activeDay].date}) 🌟\n\n`;
+                text += `📍 ${initialData[activeDay].title}\n\n--- 行程 ---\n`;
+                
+                sortedItinerary.forEach(item => {
+                    const prefix = item.isDefault ? "⏰" : "➕";
+                    text += `${prefix} ${item.time || '未定時'} ${item.title}\n`;
+                });
+
+                text += `\n--- 購物 ---\n`;
+                initialData[activeDay].shopping.forEach(s => text += `🛍️ ${s.name}\n`);
+                (customShopping[activeDay] || []).forEach(s => text += `🎁 ${s.title}\n`);
+                text += `\n--- 備註 ---\n${dailyNotes[activeDay] || initialData[activeDay].defaultTips}\n`;
+
+                const el = document.createElement('textarea');
+                el.value = text;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            };
+
+            const handleAddItem = (e) => {
+                e.preventDefault();
+                if (!newItem.title) return;
+
+                if (modalType === 'itinerary') {
+                    const list = customItems[activeDay] || [];
+                    setCustomItems({ ...customItems, [activeDay]: [...list, { ...newItem, id: Date.now() }] });
+                } else {
+                    const list = customShopping[activeDay] || [];
+                    setCustomShopping({ ...customShopping, [activeDay]: [...list, { ...newItem, id: Date.now() }] });
+                }
+
+                setNewItem({ title: '', time: '', desc: '' });
+                setShowAddModal(false);
+            };
+
+            const deleteItem = (id, type) => {
+                if (confirm('確定要刪除嗎？')) {
+                    if (type === 'itinerary') {
+                        setCustomItems({ ...customItems, [activeDay]: customItems[activeDay].filter(item => item.id !== id) });
+                    } else {
+                        setCustomShopping({ ...customShopping, [activeDay]: customShopping[activeDay].filter(item => item.id !== id) });
+                    }
+                }
+            };
+
+            const updateStatus = (key, value) => {
+                setStatusData({ ...statusData, [key]: value });
+            };
+
+            const updateNotes = (value) => {
+                setDailyNotes({ ...dailyNotes, [activeDay]: value });
+            };
+
+            return (
+                <div className="flex flex-col min-h-screen">
+                    <header className="bg-gradient-header text-white p-6 shadow-xl sticky top-0 z-30">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div>
+                                <h1 className="text-xl md:text-2xl font-bold flex items-center">
+                                    <Icon name="MapPin" /> 京都・大阪冬日旅
+                                </h1>
+                                <p className="text-indigo-200 text-xs mt-1 italic font-medium tracking-wide">與媽媽的探險地圖</p>
+                            </div>
+                            <button onClick={copyToClipboard} className="bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center">
+                                <Icon name={copied ? "Check" : "Copy"} />
+                                {copied ? "已複製當日行程" : "複製行程"}
+                            </button>
+                        </div>
+                    </header>
+
+                    <nav className="bg-white border-b sticky top-[80px] md:top-[88px] z-20 overflow-x-auto no-scrollbar shadow-sm">
+                        <div className="max-w-4xl mx-auto flex px-4">
+                            {[1,2,3,4,5,6,7].map(d => (
+                                <button key={d} onClick={() => setActiveDay(d)} className={`flex-none px-6 py-4 text-sm font-black transition-all border-b-4 ${activeDay === d ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}>
+                                    Day {d}
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+
+                    <main className="flex-1 max-w-4xl mx-auto w-full p-4 md:p-6 pb-24 space-y-6 fade-in">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            
+                            <div className="lg:col-span-2 space-y-6">
+                                {/* 行程卡片 */}
+                                <section className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+                                    <div className="h-48 w-full relative">
+                                        <div className="absolute inset-0 bg-black/40 flex items-end p-6">
+                                            <div className="text-white">
+                                                <div className="text-xs font-bold uppercase tracking-widest text-indigo-200">{initialData[activeDay].date}</div>
+                                                <h2 className="text-2xl font-black mt-1">{initialData[activeDay].title}</h2>
+                                            </div>
+                                        </div>
+                                        <img src={initialData[activeDay].img} className="w-full h-full object-cover" alt="背景" />
+                                    </div>
+
+                                    <div className="p-6">
+                                        <div className="flex justify-between items-center mb-6">
+                                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center">
+                                                <Icon name="Calendar" /> 行程路線 (自動按時間排序)
+                                            </h3>
+                                            <button onClick={() => { setModalType('itinerary'); setShowAddModal(true); }} className="bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-full text-xs font-bold hover:bg-indigo-100 flex items-center">
+                                                <Icon name="Plus" /> 新增行程
+                                            </button>
+                                        </div>
+
+                                        <div className="space-y-6 relative">
+                                            {sortedItinerary.map((item, i) => (
+                                                <div key={item.id || i} className="flex gap-4 relative fade-in">
+                                                    {i !== sortedItinerary.length - 1 && <div className="absolute left-[6px] top-6 w-[2px] h-full bg-slate-100"></div>}
+                                                    <div className={`${item.isDefault ? 'timeline-dot' : 'timeline-dot-custom'} mt-1.5 flex-shrink-0`}></div>
+                                                    <div className={`flex-1 pb-4 ${!item.isDefault ? 'group' : ''}`}>
+                                                        <div className="flex flex-col md:flex-row md:justify-between md:items-baseline mb-1">
+                                                            <span className={`text-xs font-black ${item.isDefault ? 'text-indigo-500' : 'text-emerald-600'} md:w-16`}>
+                                                                {item.time || '未定時'}
+                                                            </span>
+                                                            <div className="flex justify-between items-center flex-1">
+                                                                <h4 className={`font-bold text-lg ${item.isDefault ? 'text-slate-800' : 'text-emerald-800'}`}>
+                                                                    {item.title}
+                                                                </h4>
+                                                                {!item.isDefault && (
+                                                                    <button onClick={() => deleteItem(item.id, 'itinerary')} className="text-slate-300 hover:text-red-400 p-1 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                        <Icon name="Trash" />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        {item.note && (
+                                                            <p className={`text-sm p-3 rounded-2xl border inline-block mt-2 font-medium leading-relaxed ${item.isDefault ? 'text-slate-500 bg-slate-50 border-slate-100' : 'text-emerald-600 bg-emerald-50/30 border-emerald-100'}`}>
+                                                                {item.note}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* 備註區塊 */}
+                                <section className="bg-amber-50 rounded-3xl p-6 border border-amber-200 space-y-3">
+                                    <h4 className="font-bold text-amber-900 text-sm flex items-center">
+                                        <Icon name="Info" /> 備註 (點擊下方即可編輯)
+                                    </h4>
+                                    <textarea 
+                                        className="w-full bg-transparent border-none focus:ring-0 text-amber-800 text-sm font-medium leading-relaxed placeholder-amber-300"
+                                        placeholder="輸入今天的備註、要注意的事項..."
+                                        rows="3"
+                                        value={dailyNotes[activeDay] !== undefined ? dailyNotes[activeDay] : initialData[activeDay].defaultTips}
+                                        onChange={(e) => updateNotes(e.target.value)}
+                                    ></textarea>
+                                </section>
+                            </div>
+
+                            <div className="space-y-6">
+                                {/* 購物清單 */}
+                                <section className="bg-white rounded-3xl shadow-sm p-6 border border-slate-200">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <div className="flex items-center gap-2 text-rose-500 font-black text-sm uppercase tracking-wider">
+                                            <Icon name="ShoppingBag" /> 區域購物清單
+                                        </div>
+                                        <button onClick={() => { setModalType('shopping'); setShowAddModal(true); }} className="text-rose-400 hover:text-rose-600 transition-colors">
+                                            <Icon name="Plus" />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {initialData[activeDay].shopping.map((shop, i) => (
+                                            <div key={i} className="p-4 rounded-2xl border border-slate-100 bg-slate-50">
+                                                <div className="font-bold text-slate-800 text-sm">{shop.name}</div>
+                                                <div className="text-[10px] text-slate-400 mt-1 font-medium">{shop.desc}</div>
+                                            </div>
+                                        ))}
+                                        {customShopping[activeDay]?.map((shop) => (
+                                            <div key={shop.id} className="p-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 group flex justify-between items-start fade-in">
+                                                <div>
+                                                    <div className="font-bold text-emerald-800 text-sm">{shop.title}</div>
+                                                    {shop.desc && <div className="text-[10px] text-emerald-600 mt-1 font-medium">{shop.desc}</div>}
+                                                </div>
+                                                <button onClick={() => deleteItem(shop.id, 'shopping')} className="text-emerald-300 hover:text-red-400 p-1 md:opacity-0 group-hover:opacity-100">
+                                                    <Icon name="Trash" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+
+                                {/* 備戰狀態 */}
+                                <section className="bg-slate-900 rounded-3xl p-6 text-white shadow-xl">
+                                    <h3 className="font-bold text-[10px] text-indigo-300 uppercase tracking-widest mb-5">旅遊備戰狀態 (點擊可編輯)</h3>
+                                    <div className="space-y-5">
+                                        <div className="flex items-center gap-4 group">
+                                            <div className="text-2xl bg-white/10 p-2 rounded-xl"><Icon name="CloudSnow" /></div>
+                                            <div className="flex-1">
+                                                <div className="text-[10px] opacity-50 font-bold uppercase tracking-tighter">當地氣溫</div>
+                                                <input 
+                                                    className="w-full bg-transparent border-none p-0 text-sm font-black focus:ring-0 text-white" 
+                                                    value={statusData.temp}
+                                                    onChange={(e) => updateStatus('temp', e.target.value)}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-4 group">
+                                            <div className="text-2xl bg-white/10 p-2 rounded-xl"><Icon name="Train" /></div>
+                                            <div className="flex-1">
+                                                <div className="text-[10px] opacity-50 font-bold uppercase tracking-tighter">交通工具</div>
+                                                <input 
+                                                    className="w-full bg-transparent border-none p-0 text-sm font-black focus:ring-0 text-white" 
+                                                    value={statusData.transport}
+                                                    onChange={(e) => updateStatus('transport', e.target.value)}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-4 group">
+                                            <div className="text-2xl bg-white/10 p-2 rounded-xl"><Icon name="Camera" /></div>
+                                            <div className="flex-1">
+                                                <div className="text-[10px] opacity-50 font-bold uppercase tracking-tighter">拍照備註</div>
+                                                <input 
+                                                    className="w-full bg-transparent border-none p-0 text-sm font-black focus:ring-0 text-emerald-400" 
+                                                    value={statusData.misc}
+                                                    onChange={(e) => updateStatus('misc', e.target.value)}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* 新增 Modal */}
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl scale-in">
+                                <h3 className="text-xl font-bold mb-4 flex items-center">
+                                    <Icon name="Plus" /> {modalType === 'itinerary' ? '新增行程活動' : '新增購物清單'}
+                                </h3>
+                                <form onSubmit={handleAddItem} className="space-y-4">
+                                    {modalType === 'itinerary' && (
+                                        <div>
+                                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">時間 (建議格式如 09:30)</label>
+                                            <input 
+                                                type="text" value={newItem.time} placeholder="如 14:30" 
+                                                onChange={e => setNewItem({...newItem, time: e.target.value})} 
+                                                className="w-full p-3 bg-slate-50 border border-slate-100 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" 
+                                            />
+                                        </div>
+                                    )}
+                                    <div>
+                                        <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">
+                                            {modalType === 'itinerary' ? '活動內容' : '物品名稱'}
+                                        </label>
+                                        <input 
+                                            type="text" value={newItem.title} placeholder={modalType === 'itinerary' ? "想去哪裡？" : "想買什麼？"}
+                                            onChange={e => setNewItem({...newItem, title: e.target.value})} 
+                                            className="w-full p-3 bg-slate-50 border border-slate-100 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" 
+                                            autoFocus required
+                                        />
+                                    </div>
+                                    {modalType === 'shopping' && (
+                                        <div>
+                                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">簡短備註 (可選)</label>
+                                            <input 
+                                                type="text" value={newItem.desc} placeholder="如：送給同事的伴手禮" 
+                                                onChange={e => setNewItem({...newItem, desc: e.target.value})} 
+                                                className="w-full p-3 bg-slate-50 border border-slate-100 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" 
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="flex gap-2 pt-2">
+                                        <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 p-3 font-bold text-slate-500 hover:bg-slate-50 rounded-2xl transition-all">取消</button>
+                                        <button type="submit" className={`flex-1 p-3 text-white font-bold rounded-2xl shadow-lg transition-all ${modalType === 'itinerary' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-100' : 'bg-rose-500 hover:bg-rose-600 shadow-rose-100'}`}>確認新增</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    <footer className="bg-white border-t p-6 text-center text-slate-400 text-xs font-medium">
+                        © 2026 京都・大阪旅 ｜ 資料會自動保存在您的設備中
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
